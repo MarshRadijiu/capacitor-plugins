@@ -3,9 +3,13 @@ package io.capawesome.capacitorjs.plugins.filepicker;
 import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.UriPermission;
+import android.database.Cursor;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Parcelable;
+import android.provider.DocumentsContract;
 import android.util.Log;
 import androidx.activity.result.ActivityResult;
 import androidx.activity.result.PickVisualMediaRequest;
@@ -38,6 +42,7 @@ public class FilePickerPlugin extends Plugin {
     public static final String ERROR_COPY_FILE_FAILED = "copyFile failed.";
     public static final String ERROR_FILE_ALREADY_EXISTS = "File already exists.";
     public static final String ERROR_FROM_MISSING = "from must be provided.";
+    public static final String ERROR_PATH_MISSING = "path must be provided.";
     public static final String ERROR_TO_MISSING = "to must be provided.";
     public static final String ERROR_PICK_FILE_FAILED = "pickFiles failed.";
     public static final String ERROR_PICK_FILE_CANCELED = "pickFiles canceled.";
@@ -97,6 +102,31 @@ public class FilePickerPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void getPersistedDirectories(PluginCall call) {
+        try {
+            JSArray directories = new JSArray();
+            for (UriPermission permission : getContext().getContentResolver().getPersistedUriPermissions()) {
+                Uri uri = permission.getUri();
+                if (!DocumentsContract.isTreeUri(uri)) {
+                    continue;
+                }
+                JSObject directory = new JSObject();
+                directory.put("name", getDirectoryName(uri));
+                directory.put("path", implementation.getPathFromUri(uri));
+                directory.put("readOnly", !permission.isWritePermission());
+                directories.put(directory);
+            }
+            JSObject result = new JSObject();
+            result.put("directories", directories);
+            call.resolve(result);
+        } catch (Exception ex) {
+            String message = ex.getMessage();
+            Log.e(TAG, message);
+            call.reject(message);
+        }
+    }
+
+    @PluginMethod
     public void pickFiles(PluginCall call) {
         try {
             int limit = call.getInt("limit", 0);
@@ -122,12 +152,14 @@ public class FilePickerPlugin extends Plugin {
     @PluginMethod
     public void pickDirectory(PluginCall call) {
         try {
+            String initialUri = call.getString("initialUri");
+            boolean readOnly = call.getBoolean("readOnly", false);
+
             Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-            intent.addFlags(
-                Intent.FLAG_GRANT_READ_URI_PERMISSION |
-                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION |
-                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
-            );
+            intent.addFlags(getDirectoryAccessFlags(readOnly) | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+            if (initialUri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, Uri.parse(initialUri));
+            }
             startActivityForResult(call, intent, "pickDirectoryResult");
         } catch (Exception ex) {
             String message = ex.getMessage();
@@ -149,6 +181,29 @@ public class FilePickerPlugin extends Plugin {
     @PluginMethod
     public void pickVideos(PluginCall call) {
         pickVisualMedia(call, ActivityResultContracts.PickVisualMedia.VideoOnly.INSTANCE);
+    }
+
+    @PluginMethod
+    public void releasePersistedDirectory(PluginCall call) {
+        try {
+            String path = call.getString("path");
+            if (path == null) {
+                call.reject(ERROR_PATH_MISSING);
+                return;
+            }
+            for (UriPermission permission : getContext().getContentResolver().getPersistedUriPermissions()) {
+                Uri uri = permission.getUri();
+                if (uri.toString().equals(path)) {
+                    int flags = getDirectoryAccessFlags(!permission.isWritePermission());
+                    getContext().getContentResolver().releasePersistableUriPermission(uri, flags);
+                }
+            }
+            call.resolve();
+        } catch (Exception ex) {
+            String message = ex.getMessage();
+            Log.e(TAG, message);
+            call.reject(message);
+        }
     }
 
     @Override
@@ -242,6 +297,9 @@ public class FilePickerPlugin extends Plugin {
             int resultCode = result.getResultCode();
             switch (resultCode) {
                 case Activity.RESULT_OK:
+                    if (call.getBoolean("persist", false)) {
+                        persistDirectory(result.getData(), call.getBoolean("readOnly", false));
+                    }
                     JSObject callResult = createPickDirectoryResult(result.getData());
                     call.resolve(callResult);
                     break;
@@ -325,9 +383,42 @@ public class FilePickerPlugin extends Plugin {
         if (data != null) {
             Uri uri = data.getData();
             if (uri != null) {
+                callResult.put("name", getDirectoryName(uri));
                 callResult.put("path", implementation.getPathFromUri(uri));
             }
         }
         return callResult;
+    }
+
+    private int getDirectoryAccessFlags(boolean readOnly) {
+        if (readOnly) {
+            return Intent.FLAG_GRANT_READ_URI_PERMISSION;
+        }
+        return Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+    }
+
+    @Nullable
+    private String getDirectoryName(Uri treeUri) {
+        if (!DocumentsContract.isTreeUri(treeUri)) {
+            return null;
+        }
+        Uri documentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, DocumentsContract.getTreeDocumentId(treeUri));
+        String[] projection = new String[] { DocumentsContract.Document.COLUMN_DISPLAY_NAME };
+        try (Cursor cursor = getContext().getContentResolver().query(documentUri, projection, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst() && !cursor.isNull(0)) {
+                return cursor.getString(0);
+            }
+        } catch (Exception ex) {
+            Log.w(TAG, "Failed to read the directory name.", ex);
+        }
+        return null;
+    }
+
+    private void persistDirectory(@Nullable Intent data, boolean readOnly) {
+        Uri uri = data == null ? null : data.getData();
+        if (uri == null) {
+            return;
+        }
+        getContext().getContentResolver().takePersistableUriPermission(uri, getDirectoryAccessFlags(readOnly));
     }
 }

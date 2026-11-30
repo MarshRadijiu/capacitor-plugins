@@ -298,11 +298,13 @@ const copyFile = async () => {
 * [`convertHeicToJpeg(...)`](#convertheictojpeg)
 * [`convertRawToJpeg(...)`](#convertrawtojpeg)
 * [`copyFile(...)`](#copyfile)
+* [`getPersistedDirectories()`](#getpersisteddirectories)
 * [`pickFiles(...)`](#pickfiles)
-* [`pickDirectory()`](#pickdirectory)
+* [`pickDirectory(...)`](#pickdirectory)
 * [`pickImages(...)`](#pickimages)
 * [`pickMedia(...)`](#pickmedia)
 * [`pickVideos(...)`](#pickvideos)
+* [`releasePersistedDirectory(...)`](#releasepersisteddirectory)
 * [`requestPermissions(...)`](#requestpermissions)
 * [`addListener('pickerDismissed', ...)`](#addlistenerpickerdismissed-)
 * [`removeAllListeners()`](#removealllisteners)
@@ -390,6 +392,24 @@ Copy a file to a new location.
 --------------------
 
 
+### getPersistedDirectories()
+
+```typescript
+getPersistedDirectories() => Promise<GetPersistedDirectoriesResult>
+```
+
+Get the directories for which the app holds a persistable permission,
+for example after `pickDirectory(...)` with `persist` set to `true`.
+
+Only available on Android.
+
+**Returns:** <code>Promise&lt;<a href="#getpersisteddirectoriesresult">GetPersistedDirectoriesResult</a>&gt;</code>
+
+**Since:** 8.2.0
+
+--------------------
+
+
 ### pickFiles(...)
 
 ```typescript
@@ -407,15 +427,19 @@ Open the file picker that allows the user to select one or more files.
 --------------------
 
 
-### pickDirectory()
+### pickDirectory(...)
 
 ```typescript
-pickDirectory() => Promise<PickDirectoryResult>
+pickDirectory(options?: PickDirectoryOptions | undefined) => Promise<PickDirectoryResult>
 ```
 
 Open a picker dialog that allows the user to select a directory.
 
 Only available on Android and iOS.
+
+| Param         | Type                                                                  |
+| ------------- | --------------------------------------------------------------------- |
+| **`options`** | <code><a href="#pickdirectoryoptions">PickDirectoryOptions</a></code> |
 
 **Returns:** <code>Promise&lt;<a href="#pickdirectoryresult">PickDirectoryResult</a>&gt;</code>
 
@@ -489,6 +513,25 @@ Only available on Android and iOS.
 **Returns:** <code>Promise&lt;<a href="#pickfilesresult">PickFilesResult</a>&gt;</code>
 
 **Since:** 0.5.3
+
+--------------------
+
+
+### releasePersistedDirectory(...)
+
+```typescript
+releasePersistedDirectory(options: ReleasePersistedDirectoryOptions) => Promise<void>
+```
+
+Release the persistable permission for a directory.
+
+Only available on Android.
+
+| Param         | Type                                                                                          |
+| ------------- | --------------------------------------------------------------------------------------------- |
+| **`options`** | <code><a href="#releasepersisteddirectoryoptions">ReleasePersistedDirectoryOptions</a></code> |
+
+**Since:** 8.2.0
 
 --------------------
 
@@ -597,6 +640,22 @@ Remove all listeners for this plugin.
 | **`to`**        | <code>string</code>  | The path to copy the file to.                                   |                   | 7.1.0 |
 
 
+#### GetPersistedDirectoriesResult
+
+| Prop              | Type                              | Description                                                       | Since |
+| ----------------- | --------------------------------- | ----------------------------------------------------------------- | ----- |
+| **`directories`** | <code>PersistedDirectory[]</code> | The directories for which the app holds a persistable permission. | 8.2.0 |
+
+
+#### PersistedDirectory
+
+| Prop           | Type                 | Description                                                      | Since |
+| -------------- | -------------------- | ---------------------------------------------------------------- | ----- |
+| **`name`**     | <code>string</code>  | The name of the directory, if the document provider returns one. | 8.2.0 |
+| **`path`**     | <code>string</code>  | The path (tree URI) of the directory.                            | 8.2.0 |
+| **`readOnly`** | <code>boolean</code> | Whether the permission only allows to read the directory.        | 8.2.0 |
+
+
 #### PickFilesResult
 
 | Prop        | Type                      |
@@ -635,7 +694,17 @@ Remove all listeners for this plugin.
 | Prop           | Type                | Description                                                                                                                                                         | Since |
 | -------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
 | **`bookmark`** | <code>string</code> | The base64-encoded security-scoped bookmark of the selected directory. It can be used to retain access to the directory across app launches. Only available on iOS. | 8.1.0 |
+| **`name`**     | <code>string</code> | The name of the selected directory, if the document provider returns one. Only available on Android.                                                                | 8.2.0 |
 | **`path`**     | <code>string</code> | The path to the selected directory.                                                                                                                                 | 6.2.0 |
+
+
+#### PickDirectoryOptions
+
+| Prop             | Type                 | Description                                                                                                                                                                                                                                                                                          | Default            | Since |
+| ---------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | ----- |
+| **`initialUri`** | <code>string</code>  | The URI of the directory that the picker should display first (`DocumentsContract.EXTRA_INITIAL_URI`). The system may ignore it. Only available on Android 8 (API level 26) and newer.                                                                                                               |                    | 8.2.0 |
+| **`persist`**    | <code>boolean</code> | Whether to take a persistable permission for the selected directory (`takePersistableUriPermission`), so that the app can still access it after a restart. Use `getPersistedDirectories()` to list these directories and `releasePersistedDirectory(...)` to release one. Only available on Android. | <code>false</code> | 8.2.0 |
+| **`readOnly`**   | <code>boolean</code> | Whether to request only read access to the selected directory. Only available on Android.                                                                                                                                                                                                            | <code>false</code> | 8.2.0 |
 
 
 #### PickMediaOptions
@@ -646,6 +715,13 @@ Remove all listeners for this plugin.
 | **`skipTranscoding`** | <code>boolean</code> | Whether to avoid transcoding, if possible. On iOS, for example, HEIC images are automatically transcoded to JPEG. Only available on iOS.                             | <code>true</code>  |       |
 | **`limit`**           | <code>number</code>  | The maximum number of files that the user can select. Setting this to `0` sets the selection limit to unlimited. On Android and Web, only `0` and `1` are supported. | <code>0</code>     | 5.2.0 |
 | **`ordered`**         | <code>boolean</code> | Whether an ordered number is displayed instead of a check mark in the selection badge. Only available on iOS (15+).                                                  | <code>false</code> | 5.3.0 |
+
+
+#### ReleasePersistedDirectoryOptions
+
+| Prop       | Type                | Description                                                                       | Since |
+| ---------- | ------------------- | --------------------------------------------------------------------------------- | ----- |
+| **`path`** | <code>string</code> | The path (tree URI) of the directory, as returned by `getPersistedDirectories()`. | 8.2.0 |
 
 
 #### RequestPermissionsOptions

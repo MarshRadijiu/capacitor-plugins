@@ -36,6 +36,15 @@ export interface FilePickerPlugin {
    */
   copyFile(options: CopyFileOptions): Promise<void>;
   /**
+   * Get the directories for which the app holds a persistable permission,
+   * for example after `pickDirectory(...)` with `persist` set to `true`.
+   *
+   * Only available on Android.
+   *
+   * @since 8.2.0
+   */
+  getPersistedDirectories(): Promise<GetPersistedDirectoriesResult>;
+  /**
    * Open the file picker that allows the user to select one or more files.
    */
   pickFiles(options?: PickFilesOptions): Promise<PickFilesResult>;
@@ -46,7 +55,7 @@ export interface FilePickerPlugin {
    *
    * @since 6.2.0
    */
-  pickDirectory(): Promise<PickDirectoryResult>;
+  pickDirectory(options?: PickDirectoryOptions): Promise<PickDirectoryResult>;
   /**
    * Pick one or more images from the gallery.
    *
@@ -77,6 +86,16 @@ export interface FilePickerPlugin {
    * @since 0.5.3
    */
   pickVideos(options?: PickVideosOptions): Promise<PickVideosResult>;
+  /**
+   * Release the persistable permission for a directory.
+   *
+   * Only available on Android.
+   *
+   * @since 8.2.0
+   */
+  releasePersistedDirectory(
+    options: ReleasePersistedDirectoryOptions,
+  ): Promise<void>;
   /**
    * Request permissions to access files.
    *
@@ -189,6 +208,42 @@ export interface CopyFileOptions {
 /**
  * @since 6.1.0
  */
+/**
+ * @since 8.2.0
+ */
+export interface GetPersistedDirectoriesResult {
+  /**
+   * The directories for which the app holds a persistable permission.
+   *
+   * @since 8.2.0
+   */
+  directories: PersistedDirectory[];
+}
+
+/**
+ * @since 8.2.0
+ */
+export interface PersistedDirectory {
+  /**
+   * The name of the directory, if the document provider returns one.
+   *
+   * @since 8.2.0
+   */
+  name?: string;
+  /**
+   * The path (tree URI) of the directory.
+   *
+   * @since 8.2.0
+   */
+  path: string;
+  /**
+   * Whether the permission only allows to read the directory.
+   *
+   * @since 8.2.0
+   */
+  readOnly: boolean;
+}
+
 export interface PermissionStatus {
   /**
    * Permission state for accessing media location.
@@ -363,6 +418,42 @@ export interface PickMediaOptions {
   ordered?: boolean;
 }
 
+/**
+ * @since 8.2.0
+ */
+export interface PickDirectoryOptions {
+  /**
+   * The URI of the directory that the picker should display first (`DocumentsContract.EXTRA_INITIAL_URI`).
+   * The system may ignore it.
+   *
+   * Only available on Android 8 (API level 26) and newer.
+   *
+   * @example 'content://com.android.externalstorage.documents/document/primary%3APictures'
+   * @since 8.2.0
+   */
+  initialUri?: string;
+  /**
+   * Whether to take a persistable permission for the selected directory (`takePersistableUriPermission`),
+   * so that the app can still access it after a restart.
+   * Use `getPersistedDirectories()` to list these directories and `releasePersistedDirectory(...)` to release one.
+   *
+   * Only available on Android.
+   *
+   * @default false
+   * @since 8.2.0
+   */
+  persist?: boolean;
+  /**
+   * Whether to request only read access to the selected directory.
+   *
+   * Only available on Android.
+   *
+   * @default false
+   * @since 8.2.0
+   */
+  readOnly?: boolean;
+}
+
 export interface PickDirectoryResult {
   /**
    * The base64-encoded security-scoped bookmark of the selected directory.
@@ -374,6 +465,14 @@ export interface PickDirectoryResult {
    * @since 8.1.0
    */
   bookmark?: string;
+  /**
+   * The name of the selected directory, if the document provider returns one.
+   *
+   * Only available on Android.
+   *
+   * @since 8.2.0
+   */
+  name?: string;
   /**
    * The path to the selected directory.
    *
@@ -410,6 +509,18 @@ export type PickVideosResult = PickMediaResult;
 /**
  * @since 6.1.0
  */
+/**
+ * @since 8.2.0
+ */
+export interface ReleasePersistedDirectoryOptions {
+  /**
+   * The path (tree URI) of the directory, as returned by `getPersistedDirectories()`.
+   *
+   * @since 8.2.0
+   */
+  path: string;
+}
+
 export interface RequestPermissionsOptions {
   /**
    * The permissions to request.
