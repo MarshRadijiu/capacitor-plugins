@@ -36,6 +36,27 @@ export interface FilePickerPlugin {
    */
   copyFile(options: CopyFileOptions): Promise<void>;
   /**
+   * Get the files for which the app holds a persistable permission,
+   * for example after `persistFiles(...)`.
+   *
+   * Only available on Android.
+   *
+   * @since 8.2.0
+   */
+  getPersistedFiles(): Promise<GetPersistedFilesResult>;
+  /**
+   * Take a persistable read permission for picked files (`takePersistableUriPermission`),
+   * so that the app can still read them after a restart.
+   *
+   * Only works for files picked with `intent` set to `openDocument`, and only while the app still has access to them.
+   * The result lists the paths for which the permission was taken.
+   *
+   * Only available on Android.
+   *
+   * @since 8.2.0
+   */
+  persistFiles(options: PersistFilesOptions): Promise<PersistFilesResult>;
+  /**
    * Open the file picker that allows the user to select one or more files.
    */
   pickFiles(options?: PickFilesOptions): Promise<PickFilesResult>;
@@ -77,6 +98,14 @@ export interface FilePickerPlugin {
    * @since 0.5.3
    */
   pickVideos(options?: PickVideosOptions): Promise<PickVideosResult>;
+  /**
+   * Release the persistable permission for a file.
+   *
+   * Only available on Android.
+   *
+   * @since 8.2.0
+   */
+  releasePersistedFile(options: ReleasePersistedFileOptions): Promise<void>;
   /**
    * Request permissions to access files.
    *
@@ -189,6 +218,60 @@ export interface CopyFileOptions {
 /**
  * @since 6.1.0
  */
+/**
+ * @since 8.2.0
+ */
+export interface GetPersistedFilesResult {
+  /**
+   * The files for which the app holds a persistable permission.
+   *
+   * @since 8.2.0
+   */
+  files: PersistedFile[];
+}
+
+/**
+ * @since 8.2.0
+ */
+export interface PersistedFile {
+  /**
+   * The path (URI) of the file.
+   *
+   * @since 8.2.0
+   */
+  path: string;
+  /**
+   * Whether the permission only allows to read the file.
+   *
+   * @since 8.2.0
+   */
+  readOnly: boolean;
+}
+
+/**
+ * @since 8.2.0
+ */
+export interface PersistFilesOptions {
+  /**
+   * The paths of the picked files.
+   *
+   * @since 8.2.0
+   */
+  paths: string[];
+}
+
+/**
+ * @since 8.2.0
+ */
+export interface PersistFilesResult {
+  /**
+   * The paths for which the persistable permission was taken.
+   *
+   * @since 8.2.0
+   */
+  paths: string[];
+}
+
 export interface PermissionStatus {
   /**
    * Permission state for accessing media location.
@@ -243,6 +326,31 @@ export interface PickFilesOptions {
    * @default false
    */
   readData?: boolean;
+  /**
+   * The intent that is used to open the file picker.
+   *
+   * With `getContent` (`ACTION_GET_CONTENT`), any app that provides content, such as a gallery or a cloud storage app, can answer the request.
+   * The app can read the picked files only temporarily.
+   *
+   * With `openDocument` (`ACTION_OPEN_DOCUMENT`), the system file picker opens.
+   * The app can take a persistable permission for the picked files with `persistFiles(...)` and read them again after a restart.
+   *
+   * Only available on Android.
+   *
+   * @default 'getContent'
+   * @since 8.2.0
+   */
+  intent?: 'getContent' | 'openDocument';
+  /**
+   * The URI of the document or directory that the file picker should display first (`DocumentsContract.EXTRA_INITIAL_URI`).
+   * The system may ignore it.
+   *
+   * Only available on Android 8 (API level 26) and newer, and only with `intent` set to `openDocument`.
+   *
+   * @example 'content://com.android.externalstorage.documents/document/primary%3APictures'
+   * @since 8.2.0
+   */
+  initialUri?: string;
 }
 
 export interface PickFilesResult {
@@ -410,6 +518,18 @@ export type PickVideosResult = PickMediaResult;
 /**
  * @since 6.1.0
  */
+/**
+ * @since 8.2.0
+ */
+export interface ReleasePersistedFileOptions {
+  /**
+   * The path (URI) of the file, as returned by `getPersistedFiles()`.
+   *
+   * @since 8.2.0
+   */
+  path: string;
+}
+
 export interface RequestPermissionsOptions {
   /**
    * The permissions to request.

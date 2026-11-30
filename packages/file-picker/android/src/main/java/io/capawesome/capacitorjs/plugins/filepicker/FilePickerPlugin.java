@@ -3,9 +3,12 @@ package io.capawesome.capacitorjs.plugins.filepicker;
 import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.UriPermission;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Parcelable;
+import android.provider.DocumentsContract;
 import android.util.Log;
 import androidx.activity.result.ActivityResult;
 import androidx.activity.result.PickVisualMediaRequest;
@@ -38,6 +41,8 @@ public class FilePickerPlugin extends Plugin {
     public static final String ERROR_COPY_FILE_FAILED = "copyFile failed.";
     public static final String ERROR_FILE_ALREADY_EXISTS = "File already exists.";
     public static final String ERROR_FROM_MISSING = "from must be provided.";
+    public static final String ERROR_PATH_MISSING = "path must be provided.";
+    public static final String ERROR_PATHS_MISSING = "paths must be provided.";
     public static final String ERROR_TO_MISSING = "to must be provided.";
     public static final String ERROR_PICK_FILE_FAILED = "pickFiles failed.";
     public static final String ERROR_PICK_FILE_CANCELED = "pickFiles canceled.";
@@ -97,16 +102,73 @@ public class FilePickerPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void getPersistedFiles(PluginCall call) {
+        try {
+            JSArray files = new JSArray();
+            for (UriPermission permission : getContext().getContentResolver().getPersistedUriPermissions()) {
+                Uri uri = permission.getUri();
+                if (DocumentsContract.isTreeUri(uri)) {
+                    continue;
+                }
+                JSObject file = new JSObject();
+                file.put("path", implementation.getPathFromUri(uri));
+                file.put("readOnly", !permission.isWritePermission());
+                files.put(file);
+            }
+            JSObject result = new JSObject();
+            result.put("files", files);
+            call.resolve(result);
+        } catch (Exception ex) {
+            String message = ex.getMessage();
+            Log.e(TAG, message);
+            call.reject(message);
+        }
+    }
+
+    @PluginMethod
+    public void persistFiles(PluginCall call) {
+        try {
+            JSArray paths = call.getArray("paths");
+            if (paths == null) {
+                call.reject(ERROR_PATHS_MISSING);
+                return;
+            }
+            JSArray persistedPaths = new JSArray();
+            for (String path : paths.<String>toList()) {
+                try {
+                    getContext().getContentResolver().takePersistableUriPermission(Uri.parse(path), Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    persistedPaths.put(path);
+                } catch (SecurityException ex) {
+                    Log.w(TAG, "Failed to persist the permission for " + path, ex);
+                }
+            }
+            JSObject result = new JSObject();
+            result.put("paths", persistedPaths);
+            call.resolve(result);
+        } catch (Exception ex) {
+            String message = ex.getMessage();
+            Log.e(TAG, message);
+            call.reject(message);
+        }
+    }
+
+    @PluginMethod
     public void pickFiles(PluginCall call) {
         try {
             int limit = call.getInt("limit", 0);
             JSArray types = call.getArray("types", null);
             String[] parsedTypes = parseTypesOption(types);
 
-            Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+            boolean openDocument = "openDocument".equals(call.getString("intent", "getContent"));
+            String initialUri = call.getString("initialUri");
+
+            Intent intent = new Intent(openDocument ? Intent.ACTION_OPEN_DOCUMENT : Intent.ACTION_GET_CONTENT);
             intent.setType("*/*");
             intent.addCategory(Intent.CATEGORY_OPENABLE);
             intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, limit == 0);
+            if (openDocument && initialUri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, Uri.parse(initialUri));
+            }
             if (parsedTypes != null && parsedTypes.length > 0) {
                 intent.putExtra(Intent.EXTRA_MIME_TYPES, parsedTypes);
             }
@@ -149,6 +211,32 @@ public class FilePickerPlugin extends Plugin {
     @PluginMethod
     public void pickVideos(PluginCall call) {
         pickVisualMedia(call, ActivityResultContracts.PickVisualMedia.VideoOnly.INSTANCE);
+    }
+
+    @PluginMethod
+    public void releasePersistedFile(PluginCall call) {
+        try {
+            String path = call.getString("path");
+            if (path == null) {
+                call.reject(ERROR_PATH_MISSING);
+                return;
+            }
+            for (UriPermission permission : getContext().getContentResolver().getPersistedUriPermissions()) {
+                Uri uri = permission.getUri();
+                if (!DocumentsContract.isTreeUri(uri) && uri.toString().equals(path)) {
+                    int flags = Intent.FLAG_GRANT_READ_URI_PERMISSION;
+                    if (permission.isWritePermission()) {
+                        flags |= Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+                    }
+                    getContext().getContentResolver().releasePersistableUriPermission(uri, flags);
+                }
+            }
+            call.resolve();
+        } catch (Exception ex) {
+            String message = ex.getMessage();
+            Log.e(TAG, message);
+            call.reject(message);
+        }
     }
 
     @Override

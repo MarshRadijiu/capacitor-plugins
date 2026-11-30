@@ -7,7 +7,10 @@ import type {
   ConvertRawToJpegResult,
   CopyFileOptions,
   FilePickerPlugin,
+  GetPersistedFilesResult,
   PermissionStatus,
+  PersistFilesOptions,
+  PersistFilesResult,
   PickDirectoryResult,
   PickFilesOptions,
   PickFilesResult,
@@ -18,6 +21,7 @@ import type {
   PickVideosOptions,
   PickVideosResult,
   PickedFile,
+  ReleasePersistedFileOptions,
   RequestPermissionsOptions,
 } from './definitions';
 
@@ -41,6 +45,16 @@ export class FilePickerWeb extends WebPlugin implements FilePickerPlugin {
   }
 
   public async copyFile(_options: CopyFileOptions): Promise<void> {
+    throw this.unimplemented('Not implemented on web.');
+  }
+
+  public async getPersistedFiles(): Promise<GetPersistedFilesResult> {
+    throw this.unimplemented('Not implemented on web.');
+  }
+
+  public async persistFiles(
+    _options: PersistFilesOptions,
+  ): Promise<PersistFilesResult> {
     throw this.unimplemented('Not implemented on web.');
   }
 
@@ -88,6 +102,12 @@ export class FilePickerWeb extends WebPlugin implements FilePickerPlugin {
     options?: PickVideosOptions,
   ): Promise<PickVideosResult> {
     return this.pickFiles({ types: ['video/*'], ...options });
+  }
+
+  public async releasePersistedFile(
+    _options: ReleasePersistedFileOptions,
+  ): Promise<void> {
+    throw this.unimplemented('Not implemented on web.');
   }
 
   public async requestPermissions(

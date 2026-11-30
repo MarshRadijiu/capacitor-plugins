@@ -298,11 +298,14 @@ const copyFile = async () => {
 * [`convertHeicToJpeg(...)`](#convertheictojpeg)
 * [`convertRawToJpeg(...)`](#convertrawtojpeg)
 * [`copyFile(...)`](#copyfile)
+* [`getPersistedFiles()`](#getpersistedfiles)
+* [`persistFiles(...)`](#persistfiles)
 * [`pickFiles(...)`](#pickfiles)
 * [`pickDirectory()`](#pickdirectory)
 * [`pickImages(...)`](#pickimages)
 * [`pickMedia(...)`](#pickmedia)
 * [`pickVideos(...)`](#pickvideos)
+* [`releasePersistedFile(...)`](#releasepersistedfile)
 * [`requestPermissions(...)`](#requestpermissions)
 * [`addListener('pickerDismissed', ...)`](#addlistenerpickerdismissed-)
 * [`removeAllListeners()`](#removealllisteners)
@@ -386,6 +389,49 @@ Copy a file to a new location.
 | **`options`** | <code><a href="#copyfileoptions">CopyFileOptions</a></code> |
 
 **Since:** 7.1.0
+
+--------------------
+
+
+### getPersistedFiles()
+
+```typescript
+getPersistedFiles() => Promise<GetPersistedFilesResult>
+```
+
+Get the files for which the app holds a persistable permission,
+for example after `persistFiles(...)`.
+
+Only available on Android.
+
+**Returns:** <code>Promise&lt;<a href="#getpersistedfilesresult">GetPersistedFilesResult</a>&gt;</code>
+
+**Since:** 8.2.0
+
+--------------------
+
+
+### persistFiles(...)
+
+```typescript
+persistFiles(options: PersistFilesOptions) => Promise<PersistFilesResult>
+```
+
+Take a persistable read permission for picked files (`takePersistableUriPermission`),
+so that the app can still read them after a restart.
+
+Only works for files picked with `intent` set to `openDocument`, and only while the app still has access to them.
+The result lists the paths for which the permission was taken.
+
+Only available on Android.
+
+| Param         | Type                                                                |
+| ------------- | ------------------------------------------------------------------- |
+| **`options`** | <code><a href="#persistfilesoptions">PersistFilesOptions</a></code> |
+
+**Returns:** <code>Promise&lt;<a href="#persistfilesresult">PersistFilesResult</a>&gt;</code>
+
+**Since:** 8.2.0
 
 --------------------
 
@@ -489,6 +535,25 @@ Only available on Android and iOS.
 **Returns:** <code>Promise&lt;<a href="#pickfilesresult">PickFilesResult</a>&gt;</code>
 
 **Since:** 0.5.3
+
+--------------------
+
+
+### releasePersistedFile(...)
+
+```typescript
+releasePersistedFile(options: ReleasePersistedFileOptions) => Promise<void>
+```
+
+Release the persistable permission for a file.
+
+Only available on Android.
+
+| Param         | Type                                                                                |
+| ------------- | ----------------------------------------------------------------------------------- |
+| **`options`** | <code><a href="#releasepersistedfileoptions">ReleasePersistedFileOptions</a></code> |
+
+**Since:** 8.2.0
 
 --------------------
 
@@ -597,6 +662,35 @@ Remove all listeners for this plugin.
 | **`to`**        | <code>string</code>  | The path to copy the file to.                                   |                   | 7.1.0 |
 
 
+#### GetPersistedFilesResult
+
+| Prop        | Type                         | Description                                                 | Since |
+| ----------- | ---------------------------- | ----------------------------------------------------------- | ----- |
+| **`files`** | <code>PersistedFile[]</code> | The files for which the app holds a persistable permission. | 8.2.0 |
+
+
+#### PersistedFile
+
+| Prop           | Type                 | Description                                          | Since |
+| -------------- | -------------------- | ---------------------------------------------------- | ----- |
+| **`path`**     | <code>string</code>  | The path (URI) of the file.                          | 8.2.0 |
+| **`readOnly`** | <code>boolean</code> | Whether the permission only allows to read the file. | 8.2.0 |
+
+
+#### PersistFilesResult
+
+| Prop        | Type                  | Description                                               | Since |
+| ----------- | --------------------- | --------------------------------------------------------- | ----- |
+| **`paths`** | <code>string[]</code> | The paths for which the persistable permission was taken. | 8.2.0 |
+
+
+#### PersistFilesOptions
+
+| Prop        | Type                  | Description                    | Since |
+| ----------- | --------------------- | ------------------------------ | ----- |
+| **`paths`** | <code>string[]</code> | The paths of the picked files. | 8.2.0 |
+
+
 #### PickFilesResult
 
 | Prop        | Type                      |
@@ -623,11 +717,13 @@ Remove all listeners for this plugin.
 
 #### PickFilesOptions
 
-| Prop           | Type                  | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Default            | Since |
-| -------------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | ----- |
-| **`types`**    | <code>string[]</code> | List of accepted file types. Look at [IANA Media Types](https://www.iana.org/assignments/media-types/media-types.xhtml) for a complete list of standard media types. Wildcards such as `image/*` are supported. On Android, the system file picker can only offer files whose media type the device derives from the file extension. On Android 9 and older, `.json` files are not mapped to `application/json` and are reported as `application/octet-stream`. Third-party document providers may behave the same on any version. Add `application/octet-stream` to `types` if such files must be selectable. |                    |       |
-| **`limit`**    | <code>number</code>   | The maximum number of files that the user can select. Setting this to `0` sets the selection limit to unlimited. Currently, only `0` and `1` are supported.                                                                                                                                                                                                                                                                                                                                                                                                                                                    | <code>0</code>     | 6.0.0 |
-| **`readData`** | <code>boolean</code>  | Whether to read the file data. **Attention**: Reading large files can lead to app crashes. It's therefore not recommended to use this option. Instead, use the [fetch API](https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch) to load the file as a blob, see [this example](https://capawesome.io/blog/capacitor-file-handling-guide/#read-a-file).                                                                                                                                                                                                                                      | <code>false</code> |       |
+| Prop             | Type                                        | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Default                   | Since |
+| ---------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- | ----- |
+| **`types`**      | <code>string[]</code>                       | List of accepted file types. Look at [IANA Media Types](https://www.iana.org/assignments/media-types/media-types.xhtml) for a complete list of standard media types. Wildcards such as `image/*` are supported. On Android, the system file picker can only offer files whose media type the device derives from the file extension. On Android 9 and older, `.json` files are not mapped to `application/json` and are reported as `application/octet-stream`. Third-party document providers may behave the same on any version. Add `application/octet-stream` to `types` if such files must be selectable. |                           |       |
+| **`limit`**      | <code>number</code>                         | The maximum number of files that the user can select. Setting this to `0` sets the selection limit to unlimited. Currently, only `0` and `1` are supported.                                                                                                                                                                                                                                                                                                                                                                                                                                                    | <code>0</code>            | 6.0.0 |
+| **`readData`**   | <code>boolean</code>                        | Whether to read the file data. **Attention**: Reading large files can lead to app crashes. It's therefore not recommended to use this option. Instead, use the [fetch API](https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch) to load the file as a blob, see [this example](https://capawesome.io/blog/capacitor-file-handling-guide/#read-a-file).                                                                                                                                                                                                                                      | <code>false</code>        |       |
+| **`intent`**     | <code>'getContent' \| 'openDocument'</code> | The intent that is used to open the file picker. With `getContent` (`ACTION_GET_CONTENT`), any app that provides content, such as a gallery or a cloud storage app, can answer the request. The app can read the picked files only temporarily. With `openDocument` (`ACTION_OPEN_DOCUMENT`), the system file picker opens. The app can take a persistable permission for the picked files with `persistFiles(...)` and read them again after a restart. Only available on Android.                                                                                                                            | <code>'getContent'</code> | 8.2.0 |
+| **`initialUri`** | <code>string</code>                         | The URI of the document or directory that the file picker should display first (`DocumentsContract.EXTRA_INITIAL_URI`). The system may ignore it. Only available on Android 8 (API level 26) and newer, and only with `intent` set to `openDocument`.                                                                                                                                                                                                                                                                                                                                                          |                           | 8.2.0 |
 
 
 #### PickDirectoryResult
@@ -646,6 +742,13 @@ Remove all listeners for this plugin.
 | **`skipTranscoding`** | <code>boolean</code> | Whether to avoid transcoding, if possible. On iOS, for example, HEIC images are automatically transcoded to JPEG. Only available on iOS.                             | <code>true</code>  |       |
 | **`limit`**           | <code>number</code>  | The maximum number of files that the user can select. Setting this to `0` sets the selection limit to unlimited. On Android and Web, only `0` and `1` are supported. | <code>0</code>     | 5.2.0 |
 | **`ordered`**         | <code>boolean</code> | Whether an ordered number is displayed instead of a check mark in the selection badge. Only available on iOS (15+).                                                  | <code>false</code> | 5.3.0 |
+
+
+#### ReleasePersistedFileOptions
+
+| Prop       | Type                | Description                                                       | Since |
+| ---------- | ------------------- | ----------------------------------------------------------------- | ----- |
+| **`path`** | <code>string</code> | The path (URI) of the file, as returned by `getPersistedFiles()`. | 8.2.0 |
 
 
 #### RequestPermissionsOptions
